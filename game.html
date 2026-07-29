@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="火箭大战外星人复刻版：生存与十关闯关双模式网页游戏。">
+    <title>火箭大战外星人复刻版 · 双模式版</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <main class="game-shell">
+        <header class="game-header">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">R-10</span>
+                <div>
+                    <p class="eyebrow">MARS DEFENCE FORCE</p>
+                    <h1>火箭大战外星人复刻版</h1>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <label class="music-picker" for="musicSelect">
+                    <span>背景音乐</span>
+                    <select id="musicSelect" aria-label="选择背景音乐">
+                        <option value="original">原版背景音乐</option>
+                        <option value="service">Service Games 2005</option>
+                        <option value="id">id</option>
+                        <option value="unrest">Unrest</option>
+                    </select>
+                </label>
+                <button id="soundButton" class="utility-button" type="button" aria-pressed="true">
+                    声音：开
+                </button>
+                <button id="pauseButton" class="utility-button" type="button" disabled>
+                    暂停
+                </button>
+            </div>
+        </header>
+
+        <section class="game-stage" aria-label="游戏区域">
+            <canvas
+                id="gameCanvas"
+                width="1024"
+                height="768"
+                tabindex="0"
+                aria-label="火箭大战外星人游戏画面"
+            ></canvas>
+
+            <div class="hud" aria-label="游戏状态">
+                <div class="hud-item hud-mode">
+                    <span>模式</span>
+                    <strong id="modeValue">待命</strong>
+                </div>
+                <div class="hud-item hud-score">
+                    <span>得分</span>
+                    <strong id="scoreValue">000000</strong>
+                </div>
+                <div class="hud-item hud-best">
+                    <span>最高</span>
+                    <strong id="bestValue">000000</strong>
+                </div>
+                <div class="hud-item">
+                    <span id="levelLabel">等级</span>
+                    <strong id="levelValue">01</strong>
+                </div>
+                <div class="hud-item hud-lives">
+                    <span>护盾</span>
+                    <strong id="livesValue" aria-label="3 点护盾">♥ ♥ ♥</strong>
+                </div>
+                <div class="hud-item hud-combo">
+                    <span id="comboLabel">连击</span>
+                    <strong id="comboValue">×0</strong>
+                </div>
+            </div>
+
+            <div id="overlay" class="game-overlay is-visible">
+                <div class="overlay-panel">
+                    <p id="overlayEyebrow" class="eyebrow">SELECT MISSION</p>
+                    <h2 id="overlayTitle">选择任务模式</h2>
+                    <p id="overlayText">
+                        生存模式延续原版无限升级玩法；闯关模式包含 1–10 关和逐关胜利结算。
+                    </p>
+                    <div class="control-hints" aria-label="操作说明">
+                        <span><kbd>A</kbd><kbd>D</kbd> 移动</span>
+                        <span><kbd>←</kbd><kbd>→</kbd> 移动</span>
+                        <span><kbd>空格</kbd> 射击</span>
+                        <span><kbd>P</kbd> 暂停</span>
+                    </div>
+                    <div class="overlay-actions">
+                        <button id="primaryButton" class="primary-button" type="button">
+                            生存模式
+                        </button>
+                        <button id="secondaryButton" class="secondary-button" type="button">
+                            闯关模式
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="touch-controls" aria-label="触控操作">
+                <div class="touch-movement">
+                    <button class="touch-button" type="button" data-control="left" aria-label="向左移动">←</button>
+                    <button class="touch-button" type="button" data-control="right" aria-label="向右移动">→</button>
+                </div>
+                <button class="touch-button touch-fire" type="button" data-control="fire" aria-label="发射火箭">
+                    发射
+                </button>
+            </div>
+
+            <div id="announcement" class="sr-only" aria-live="polite"></div>
+        </section>
+
+        <footer class="game-footer">
+            <span>生存模式持续升级；闯关模式包含 10 个难度递增关卡。</span>
+            <span>可在右上角随时切换四首背景音乐。</span>
+        </footer>
+    </main>
+
+    <script src="game.js"></script>
+</body>
+</html>

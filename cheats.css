@@ -1,0 +1,103 @@
+.cheat-menu {
+    position: relative;
+    z-index: 30;
+}
+
+.cheat-button.is-active {
+    border-color: rgba(186, 140, 255, 0.72);
+    color: #d9c2ff;
+    background: rgba(125, 76, 196, 0.22);
+    box-shadow: 0 0 20px rgba(167, 124, 255, 0.15);
+}
+
+.cheat-panel {
+    position: absolute;
+    top: calc(100% + 9px);
+    right: 0;
+    width: 244px;
+    padding: 15px;
+    border: 1px solid rgba(186, 140, 255, 0.36);
+    border-radius: 14px;
+    color: #f8fafc;
+    background:
+        linear-gradient(145deg, rgba(21, 22, 43, 0.98), rgba(8, 14, 27, 0.98));
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(12px);
+}
+
+.cheat-panel[hidden] {
+    display: none;
+}
+
+.cheat-heading {
+    margin: 0 0 4px;
+    color: #d9c2ff;
+    font-size: 0.92rem;
+    font-weight: 900;
+}
+
+.cheat-hint {
+    margin: 0 0 12px;
+    color: #8492a6;
+    font-size: 0.67rem;
+    line-height: 1.5;
+}
+
+.cheat-toggle {
+    display: flex;
+    min-height: 38px;
+    align-items: center;
+    gap: 9px;
+    margin: 6px 0;
+    padding: 0 10px;
+    border: 1px solid rgba(143, 196, 255, 0.12);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.025);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.cheat-toggle:hover {
+    border-color: rgba(186, 140, 255, 0.38);
+    background: rgba(186, 140, 255, 0.07);
+}
+
+.cheat-toggle input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: #a77cff;
+}
+
+.cheat-action {
+    width: 100%;
+    min-height: 40px;
+    margin-top: 9px;
+    border: 1px solid rgba(255, 157, 63, 0.44);
+    border-radius: 10px;
+    color: #1b1110;
+    background: linear-gradient(135deg, #ffc261, #ff7b3d);
+    cursor: pointer;
+    font-weight: 900;
+}
+
+.cheat-action:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.cheat-action:disabled {
+    cursor: not-allowed;
+    filter: grayscale(0.6);
+    opacity: 0.42;
+}
+
+@media (max-width: 520px) {
+    .cheat-panel {
+        position: fixed;
+        top: 108px;
+        right: 8px;
+        left: 8px;
+        width: auto;
+    }
+}
