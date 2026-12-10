@@ -328,6 +328,10 @@
             const victorySound = new Audio("assets/victory.mp3");
             victorySound.preload = "auto";
 
+            const endingAudio = new Audio("assets/soku/bgm/ending.ogg");
+            endingAudio.loop = false;
+            endingAudio.preload = "auto";
+
             const explosionPool = Array.from({ length: 6 }, () => {
                 const audio = new Audio("assets/explosion.mp3");
                 audio.preload = "auto";
@@ -360,6 +364,7 @@
                 music.volume = clamp(0.28 * v, 0, 1);
                 bossAudio.volume = clamp(0.32 * v, 0, 1);
                 victorySound.volume = clamp(0.36 * v, 0, 1);
+                endingAudio.volume = clamp(0.36 * v, 0, 1);
                 bossSynth.setVolume(v);
                 bossSynth.setEnabled(store.audio.enabled);
                 const expVol = clamp(0.46 * v, 0, 1);
@@ -491,8 +496,43 @@
                     music.pause();
                     bossAudio.pause();
                     bossSynth.stop();
+                    endingAudio.pause();
                     store.audio.musicPlaying = false;
                     store.audio.bossBgmPlaying = false;
+                },
+                playEndingMusic() {
+                    this.stopPreview();
+                    music.pause();
+                    bossAudio.pause();
+                    bossSynth.stop();
+                    victorySound.pause();
+                    store.audio.bossBgmPlaying = false;
+                    if (!store.audio.enabled) {
+                        store.audio.musicPlaying = false;
+                        return;
+                    }
+                    applyVolume();
+                    try {
+                        endingAudio.currentTime = 0;
+                        endingAudio.play()
+                            .then(() => {
+                                store.audio.musicPlaying = true;
+                                store.audio.bossBgmPlaying = true;
+                                store.audio.activeBossThemeLabel = "巨大な影と小さな結末 (Ending)";
+                            })
+                            .catch(() => {
+                                store.audio.musicPlaying = false;
+                            });
+                    } catch {
+                        // Ignore autoplay error
+                    }
+                },
+                stopEndingMusic() {
+                    endingAudio.pause();
+                    try { endingAudio.currentTime = 0; } catch { /* ignore */ }
+                    store.audio.musicPlaying = false;
+                    store.audio.bossBgmPlaying = false;
+                    store.audio.activeBossThemeLabel = "";
                 },
                 changeTrack(key) {
                     if (!TRACK_MAP[key] || key === store.audio.track) return;
@@ -533,6 +573,7 @@
                 pauseAll() {
                     music.pause();
                     stopBossChannels();
+                    endingAudio.pause();
                     victorySound.pause();
                     store.audio.musicPlaying = false;
                     for (const clip of explosionPool) clip.pause();
@@ -1333,10 +1374,34 @@
                 store.selectedLevel = sim.campaignLevel + 1;
                 store.selectedChapter = Math.ceil(store.selectedLevel / 10);
             }
-            store.result = buildResultSnapshot({ outcome: "victory", stars, isFinalLevel });
+            store.result = buildResultSnapshot({
+                outcome: "victory",
+                stars,
+                isFinalLevel,
+                fighterName: getFighter().name
+            });
+
+            if (isFinalLevel) {
+                // Stage 100 Grand Finale: Play Hisoutensoku Ending BGM + Slow Fade to Black + Credits!
+                AudioEngine.playEndingMusic();
+                store.view = "ending";
+                syncStoreHud();
+                announce("一百关全部通关！正在播放通关结局与制作人员名单，按 ESC 可跳过并弹出过关提示。");
+            } else {
+                AudioEngine.playVictory();
+                store.view = "result";
+                syncStoreHud();
+                announce(`第 ${sim.campaignLevel} 关胜利，获得 ${stars} 星评价。`);
+            }
+        }
+
+        function finishEndingSequence() {
+            if (store.view !== "ending") return;
+            AudioEngine.stopEndingMusic();
+            AudioEngine.playVictory();
             store.view = "result";
             syncStoreHud();
-            announce(isFinalLevel ? "一百关全部通关！幻想银河全面告捷！" : `第 ${sim.campaignLevel} 关胜利，获得 ${stars} 星评价。`);
+            announce("一百关全部通关！幻想银河全面告捷！");
         }
 
         // =====================================================================
@@ -4292,6 +4357,10 @@
             }
 
             if ((event.code === "KeyP" || event.code === "Escape") && !event.repeat) {
+                if (event.code === "Escape" && store.view === "ending") {
+                    finishEndingSequence();
+                    return;
+                }
                 if (store.cheatOpen) { store.cheatOpen = false; return; }
                 if (store.musicOpen) { store.musicOpen = false; return; }
                 if (event.code === "Escape" && store.view === "campaignSelect") {
@@ -4440,7 +4509,8 @@
                 AudioEngine.applyVolume();
                 if (store.audio.enabled) {
                     AudioEngine.unlock();
-                    if (sim.status === "levelComplete") AudioEngine.playVictory();
+                    if (store.view === "ending") AudioEngine.playEndingMusic();
+                    else if (sim.status === "levelComplete") AudioEngine.playVictory();
                     else AudioEngine.resumeActiveMusic();
                 } else {
                     AudioEngine.pauseAll();
@@ -4518,6 +4588,40 @@
                 store.progress.unlockedLevel = CAMPAIGN_LEVELS.length;
                 safeSet(STORAGE_KEYS.unlockedLevel, store.progress.unlockedLevel);
                 announce("已解锁全部 100 个闯关关卡！");
+            },
+            finishEndingSequence,
+            previewEndingNow() {
+                resetInput();
+                AudioEngine.pauseMusic();
+                AudioEngine.stopVictory();
+                store.cheatOpen = false;
+                store.musicOpen = false;
+                store.hud.cutin = null;
+                sim.status = "levelComplete";
+                if (!store.result || !store.result.isFinalLevel) {
+                    store.result = {
+                        mode: "campaign",
+                        outcome: "victory",
+                        stars: 3,
+                        isFinalLevel: true,
+                        difficultyLabel: getDiff().label,
+                        difficultyEn: getDiff().en,
+                        level: CAMPAIGN_LEVELS.length,
+                        levelName: getActiveLevels()[CAMPAIGN_LEVELS.length - 1].name,
+                        bossName: getActiveLevels()[CAMPAIGN_LEVELS.length - 1].boss.name,
+                        fighterName: getFighter().name,
+                        score: Math.max(sim.score, store.progress.campaignBest || 128000),
+                        maxCombo: Math.max(sim.maxCombo, 64),
+                        graze: Math.max(sim.graze, 180),
+                        accuracy: "88%",
+                        timeStr: "03:45",
+                        cheatUsed: true
+                    };
+                }
+                AudioEngine.playEndingMusic();
+                store.view = "ending";
+                syncStoreHud();
+                announce("正在播放第 100 关通关结局演出，按 ESC 可随时跳过。");
             },
             setTouchControl(prop, active) {
                 if (active) {

@@ -225,7 +225,8 @@
             "drop-freeze",
             "drop-tactical",
             "skip-level",
-            "unlock-all"
+            "unlock-all",
+            "preview-ending"
         ],
         setup(props) {
             const isClassic = computed(() => props.store.themeMode === "classic");
@@ -554,6 +555,14 @@
                                         @click="$emit('unlock-all')"
                                     >
                                         {{ allUnlocked ? '全部 100 关已解锁' : '解锁全部 100 关' }}
+                                    </button>
+                                    <button
+                                        id="cheatPreviewEnding"
+                                        class="cheat-action cheat-action-secondary"
+                                        type="button"
+                                        @click="$emit('preview-ending')"
+                                    >
+                                        预览第 100 关通关结局演出
                                     </button>
                                 </div>
                             </div>
@@ -900,7 +909,7 @@
         },
         template: `
             <Transition name="modal">
-                <div v-if="store.view !== 'playing'" class="overlay-backdrop">
+                <div v-if="store.view !== 'playing' && store.view !== 'ending'" class="overlay-backdrop">
                     <div class="mission-card" :class="[modalAccentClass, { 'is-wide': store.view === 'menu', 'is-xl': store.view === 'campaignSelect' }]">
                         <span class="card-accent-line" aria-hidden="true"></span>
 
@@ -1393,6 +1402,472 @@
     };
 
     // =========================================================================
+    // Stage 100 Grand Finale Ending Cinema (Fade-to-Black + Generated Art + Staff Roll)
+    // =========================================================================
+    const EndingCredits = {
+        name: "EndingCredits",
+        props: {
+            store: { type: Object, required: true }
+        },
+        emits: ["finish"],
+        setup(props, { emit }) {
+            const endingCanvasRef = ref(null);
+            const active = computed(() => props.store.view === "ending");
+            const isClassic = computed(() => props.store.themeMode === "classic");
+            const elapsedSec = ref(0);
+            const TOTAL_DURATION = 44.0;
+
+            const totalStars = computed(() =>
+                Object.values(props.store.progress.levelStars).reduce((sum, n) => sum + Number(n || 0), 0)
+            );
+            const progressPct = computed(() => Math.min(100, (elapsedSec.value / TOTAL_DURATION) * 100));
+            const sceneVisible = computed(() => elapsedSec.value >= 2.0);
+            const introVisible = computed(() => elapsedSec.value >= 0.6 && elapsedSec.value < 4.2);
+
+            const GALLERY_CHARS = [
+                { key: "reimu", name: "博丽灵梦", title: "乐园的巫女" },
+                { key: "marisa", name: "雾雨魔理沙", title: "普通的魔法使" },
+                { key: "sakuya", name: "十六夜咲夜", title: "红魔馆女仆长" },
+                { key: "youmu", name: "魂魄妖梦", title: "半人半灵庭师" },
+                { key: "yuyuko", name: "西行寺幽幽子", title: "白玉楼亡灵公主" },
+                { key: "remilia", name: "蕾米莉亚", title: "永远鲜红的幼月" },
+                { key: "yukari", name: "八云紫", title: "境界的妖怪" },
+                { key: "sanae", name: "东风谷早苗", title: "风祝的现人神" },
+                { key: "tenshi", name: "比那名居天子", title: "非想非非想天之女" },
+                { key: "utsuho", name: "灵乌路空", title: "地底核融合鸟" }
+            ];
+
+            const activePortrait = computed(() => {
+                if (isClassic.value || elapsedSec.value < 3.5) return null;
+                const idx = Math.floor((elapsedSec.value - 3.5) / 4.0) % GALLERY_CHARS.length;
+                return GALLERY_CHARS[idx];
+            });
+
+            let rafId = null;
+            let startMs = 0;
+            const rocketImg = new Image();
+            rocketImg.src = "assets/player.png";
+
+            const endingStars = Array.from({ length: 190 }, (_, i) => ({
+                x: ((i * 197 + 43) % 1024),
+                y: ((i * 89 + 19) % 480),
+                r: (i % 5 === 0) ? 1.85 : (i % 2 === 0) ? 1.25 : 0.8,
+                phase: i * 0.73,
+                speed: 0.9 + (i % 7) * 0.28,
+                tint: i % 6 === 0 ? "255, 224, 175" : i % 4 === 0 ? "175, 232, 255" : "255, 255, 255"
+            }));
+
+            const petals = Array.from({ length: 52 }, (_, i) => ({
+                x: (i * 73) % 1024,
+                y: (i * 59) % 768,
+                vx: -28 - (i % 5) * 8,
+                vy: 18 + (i % 4) * 7,
+                size: 4.5 + (i % 4) * 1.6,
+                rot: i * 0.5,
+                rotSpd: 0.8 + (i % 3) * 0.5,
+                sway: i * 1.1
+            }));
+
+            function drawEndingScene(t) {
+                const cvs = endingCanvasRef.value;
+                if (!cvs) return;
+                const ctx = cvs.getContext("2d");
+                if (!ctx) return;
+                const W = 1024;
+                const H = 768;
+
+                // 1. Rich twilight-to-midnight starry cosmos sky gradient
+                const sky = ctx.createLinearGradient(0, 0, 0, H);
+                sky.addColorStop(0, "#040818");
+                sky.addColorStop(0.36, "#0d1a3d");
+                sky.addColorStop(0.64, isClassic.value ? "#1a284c" : "#2b1c48");
+                sky.addColorStop(0.80, isClassic.value ? "#693430" : "#8c3d59");
+                sky.addColorStop(0.90, "#d97745");
+                sky.addColorStop(1, "#160d18");
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, W, H);
+
+                // 2. Soft undulating Aurora Borealis ribbons
+                ctx.save();
+                ctx.globalCompositeOperation = "lighter";
+                for (let band = 0; band < 3; band += 1) {
+                    const grad = ctx.createLinearGradient(0, 80 + band * 55, 0, 290 + band * 50);
+                    const cMain = band === 0
+                        ? "rgba(56, 232, 255, 0.14)"
+                        : band === 1
+                            ? (isClassic.value ? "rgba(96, 165, 250, 0.11)" : "rgba(244, 114, 182, 0.13)")
+                            : "rgba(167, 139, 250, 0.10)";
+                    grad.addColorStop(0, "rgba(0,0,0,0)");
+                    grad.addColorStop(0.5, cMain);
+                    grad.addColorStop(1, "rgba(0,0,0,0)");
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 320);
+                    for (let x = 0; x <= W; x += 32) {
+                        const y = 145 + band * 48 + Math.sin(x * 0.0055 + t * (0.42 + band * 0.12) + band) * 34;
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.lineTo(W, 380);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // 3. Twinkling Starfield & Periodic Shooting Stars
+                for (const s of endingStars) {
+                    const a = 0.25 + (Math.sin(t * s.speed + s.phase) + 1) * 0.36;
+                    ctx.fillStyle = `rgba(${s.tint}, ${a.toFixed(2)})`;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                const meteorCycle = t % 5.5;
+                if (meteorCycle < 1.1) {
+                    const p = meteorCycle / 1.1;
+                    const mx = 860 - p * 460;
+                    const my = 70 + p * 195;
+                    const mg = ctx.createLinearGradient(mx, my, mx + 95, my - 40);
+                    mg.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+                    mg.addColorStop(1, "rgba(56, 232, 255, 0)");
+                    ctx.strokeStyle = mg;
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.moveTo(mx, my);
+                    ctx.lineTo(mx + 95, my - 40);
+                    ctx.stroke();
+                }
+
+                // 4. Luminous Moon & Horizon Sun-Afterglow
+                const moonX = 760;
+                const moonY = 178;
+                const moonGlow = ctx.createRadialGradient(moonX, moonY, 16, moonX, moonY, 130);
+                moonGlow.addColorStop(0, "rgba(255, 244, 214, 0.45)");
+                moonGlow.addColorStop(0.45, "rgba(186, 230, 253, 0.14)");
+                moonGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+                ctx.fillStyle = moonGlow;
+                ctx.beginPath();
+                ctx.arc(moonX, moonY, 130, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "#fff8dc";
+                ctx.beginPath();
+                ctx.arc(moonX, moonY, 34, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = "#0a1432";
+                ctx.beginPath();
+                ctx.arc(moonX + 12, moonY - 7, 30, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 5. Distant Layered Mars Mountains & Reflective Lake Horizon
+                ctx.fillStyle = isClassic.value ? "#1d1424" : "#241634";
+                ctx.beginPath();
+                ctx.moveTo(0, 610);
+                ctx.lineTo(130, 535);
+                ctx.lineTo(290, 575);
+                ctx.lineTo(470, 515);
+                ctx.lineTo(660, 565);
+                ctx.lineTo(840, 500);
+                ctx.lineTo(1024, 555);
+                ctx.lineTo(1024, H);
+                ctx.lineTo(0, H);
+                ctx.closePath();
+                ctx.fill();
+
+                // Tranquil twilight lake reflection strip
+                const lake = ctx.createLinearGradient(0, 615, 0, H);
+                lake.addColorStop(0, "rgba(217, 119, 69, 0.34)");
+                lake.addColorStop(0.4, "rgba(45, 28, 72, 0.55)");
+                lake.addColorStop(1, "#090a14");
+                ctx.fillStyle = lake;
+                ctx.fillRect(0, 615, W, H - 615);
+
+                // Foreground cliff ridge silhouettes
+                ctx.fillStyle = "#0b0c18";
+                ctx.beginPath();
+                ctx.moveTo(0, 650);
+                ctx.quadraticCurveTo(180, 608, 340, 668);
+                ctx.lineTo(340, H);
+                ctx.lineTo(0, H);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(640, H);
+                ctx.lineTo(640, 655);
+                ctx.quadraticCurveTo(830, 595, 1024, 632);
+                ctx.lineTo(1024, H);
+                ctx.closePath();
+                ctx.fill();
+
+                // 6. Right-Ridge Landmark: Hakurei Torii Gate (Touhou/Dual) OR Mars Orbital Relay Dome (Classic)
+                if (!isClassic.value) {
+                    const tx = 815;
+                    const ty = 618;
+                    ctx.save();
+                    ctx.fillStyle = "#b92b3f";
+                    ctx.strokeStyle = "#ff6b81";
+                    ctx.lineWidth = 1.5;
+                    // Pillars
+                    ctx.fillRect(tx - 44, ty - 102, 11, 104);
+                    ctx.fillRect(tx + 33, ty - 102, 11, 104);
+                    // Lower crossbeam (Nuki)
+                    ctx.fillRect(tx - 58, ty - 76, 116, 9);
+                    // Top curved lintel (Kasagi)
+                    ctx.beginPath();
+                    ctx.moveTo(tx - 72, ty - 106);
+                    ctx.quadraticCurveTo(tx, ty - 92, tx + 72, ty - 106);
+                    ctx.lineTo(tx + 68, ty - 93);
+                    ctx.quadraticCurveTo(tx, ty - 82, tx - 68, ty - 93);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    // Center tablet
+                    ctx.fillStyle = "#160c18";
+                    ctx.fillRect(tx - 8, ty - 95, 16, 20);
+                    ctx.restore();
+                } else {
+                    // Pure Classic Sci-Fi Mars Colony Dome & Beacon Tower
+                    const bx = 820;
+                    const by = 620;
+                    ctx.save();
+                    ctx.fillStyle = "#1a2844";
+                    ctx.strokeStyle = "#38e8ff";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 54, Math.PI, 0);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.strokeStyle = "rgba(56, 232, 255, 0.7)";
+                    ctx.beginPath();
+                    ctx.moveTo(bx, by - 54);
+                    ctx.lineTo(bx, by - 118);
+                    ctx.stroke();
+                    const pulseR = 6 + Math.sin(t * 4) * 2.5;
+                    ctx.fillStyle = "#38e8ff";
+                    ctx.beginPath();
+                    ctx.arc(bx, by - 122, pulseR, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 7. Serene Hovering R-10 Mars Starfighter on Left Ridge
+                const rx = 185 + Math.sin(t * 0.55) * 14;
+                const ry = 555 + Math.sin(t * 1.45) * 8;
+                ctx.save();
+                ctx.translate(rx, ry);
+                ctx.rotate(Math.sin(t * 0.7) * 0.04);
+                const engGlow = ctx.createRadialGradient(0, 32, 4, 0, 32, 46);
+                engGlow.addColorStop(0, "rgba(56, 232, 255, 0.65)");
+                engGlow.addColorStop(1, "rgba(56, 232, 255, 0)");
+                ctx.fillStyle = engGlow;
+                ctx.beginPath();
+                ctx.arc(0, 32, 46, 0, Math.PI * 2);
+                ctx.fill();
+                if (rocketImg.complete && rocketImg.naturalWidth > 0) {
+                    ctx.drawImage(rocketImg, -46, -46, 92, 92);
+                }
+                ctx.restore();
+
+                // 8. Drifting Sakura Petals (Touhou/Dual) or Golden Stardust (Classic)
+                ctx.save();
+                for (const pt of petals) {
+                    const px = ((pt.x + pt.vx * t + Math.sin(t * 1.2 + pt.sway) * 24) % W + W) % W;
+                    const py = ((pt.y + pt.vy * t) % H + H) % H;
+                    ctx.save();
+                    ctx.translate(px, py);
+                    ctx.rotate(pt.rot + t * pt.rotSpd);
+                    if (!isClassic.value) {
+                        ctx.fillStyle = "rgba(255, 196, 220, 0.76)";
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, pt.size, pt.size * 0.52, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = "rgba(125, 245, 255, 0.62)";
+                        ctx.beginPath();
+                        ctx.arc(0, 0, pt.size * 0.42, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+                ctx.restore();
+
+                // Soft cinema left vignette so scrolling credits remain crystal-readable
+                const vig = ctx.createLinearGradient(0, 0, W * 0.66, 0);
+                vig.addColorStop(0, "rgba(3, 6, 16, 0.84)");
+                vig.addColorStop(0.68, "rgba(3, 6, 16, 0.58)");
+                vig.addColorStop(1, "rgba(3, 6, 16, 0.14)");
+                ctx.fillStyle = vig;
+                ctx.fillRect(0, 0, W, H);
+            }
+
+            function stopLoop() {
+                if (rafId) {
+                    window.cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+            }
+
+            function tick(now) {
+                if (!active.value) {
+                    stopLoop();
+                    return;
+                }
+                const sec = (now - startMs) / 1000;
+                elapsedSec.value = sec;
+                drawEndingScene(sec);
+                if (sec >= TOTAL_DURATION) {
+                    stopLoop();
+                    emit("finish");
+                    return;
+                }
+                rafId = window.requestAnimationFrame(tick);
+            }
+
+            watch(active, (isOn) => {
+                stopLoop();
+                if (isOn) {
+                    elapsedSec.value = 0;
+                    startMs = performance.now();
+                    rafId = window.requestAnimationFrame(tick);
+                }
+            }, { immediate: true });
+
+            onBeforeUnmount(stopLoop);
+
+            return {
+                endingCanvasRef,
+                active,
+                isClassic,
+                elapsedSec,
+                totalStars,
+                progressPct,
+                sceneVisible,
+                introVisible,
+                activePortrait,
+                formatScore
+            };
+        },
+        template: `
+            <Transition name="ending-fade">
+                <div v-if="active" id="endingCinema" class="ending-cinema" role="dialog" aria-label="通关结局与制作人员名单">
+                    <!-- Generated Live Animated Twilight Victory Canvas -->
+                    <canvas
+                        ref="endingCanvasRef"
+                        class="ending-canvas"
+                        :class="{ 'is-visible': sceneVisible }"
+                        width="1024"
+                        height="768"
+                    ></canvas>
+
+                    <!-- Initial Fade-to-Black Grand Intertitle -->
+                    <Transition name="pop">
+                        <div v-if="introVisible" class="ending-intertitle">
+                            <p class="ending-eyebrow">ALL 100 STAGES CLEARED</p>
+                            <h2>{{ isClassic ? '百关远征 · 全面告捷' : '非想天则 · 幻想百关全破' }}</h2>
+                            <p class="ending-bgm-note">♪ 巨大な影と小さな結末 (Ending Theme)</p>
+                        </div>
+                    </Transition>
+
+                    <!-- Soft Hero Memory Vignette on Right Side (Touhou/Dual) -->
+                    <Transition name="pop" mode="out-in">
+                        <div v-if="activePortrait" :key="activePortrait.key" class="ending-portrait-card">
+                            <img :src="'assets/soku/cutin/' + activePortrait.key + '.png'" :alt="activePortrait.name" />
+                            <div class="ending-portrait-caption">
+                                <strong>{{ activePortrait.name }}</strong>
+                                <small>{{ activePortrait.title }}</small>
+                            </div>
+                        </div>
+                    </Transition>
+
+                    <!-- Vertical Cinema Scrolling Staff Roll -->
+                    <div v-if="sceneVisible" class="credits-viewport" aria-label="制作人员滚动名单">
+                        <div class="credits-roll">
+                            <div class="credit-hero">
+                                <p class="credit-kicker">{{ isClassic ? 'MARS DEFENCE FORCE · FINALE' : 'MARS DEFENCE × TOUHOU HISOUTENSOKU' }}</p>
+                                <h3>{{ isClassic ? '火箭大战外星人' : '火箭大战外星人 · 幻想弹幕百关版' }}</h3>
+                                <p class="credit-sub">— STAFF ROLL · 制作人员 —</p>
+                            </div>
+
+                            <div class="credit-block">
+                                <h4>ORIGINAL PROJECT · 原始开源项目</h4>
+                                <p>37f / alien</p>
+                                <small>github.com/37f/alien</small>
+                            </div>
+
+                            <div class="credit-block">
+                                <h4>UI ARCHITECTURE · 界面与框架升级</h4>
+                                <p>Vue 3 响应式指挥台架构</p>
+                                <p>深空玻璃拟态视觉与零构建离线方案</p>
+                            </div>
+
+                            <div class="credit-block">
+                                <h4>DANMAKU ENGINE · 弹幕与关卡系统</h4>
+                                <p>Canvas 2D 60fps 离屏渲染引擎</p>
+                                <p>10 大星域 / 异变章节 · 100 关递进血条领主战</p>
+                                <p>22 种正作 & 战术道具 · 预警激光 · 6 大经典弹幕</p>
+                            </div>
+
+                            <div v-if="!isClassic" class="credit-block">
+                                <h4>TOUHOU TRIBUTE · 东方幻想乡原作致敬</h4>
+                                <p>上海爱丽丝幻乐团 (ZUN)</p>
+                                <p>黄昏边境 · 《东方非想天则》《东方绯想天》</p>
+                            </div>
+
+                            <div class="credit-block">
+                                <h4>SOUNDTRACK · 配乐与音效</h4>
+                                <p>Ending BGM · 巨大な影と小さな結末</p>
+                                <p>21 首非想天则原版 Boss 战曲目 · 4 首经典星际配乐</p>
+                                <p>Web Audio ZUN-pet 实时程序化合成器</p>
+                            </div>
+
+                            <div class="credit-block">
+                                <h4>STARRING · 参演自机与领主</h4>
+                                <p>火星战机 R-10</p>
+                                <template v-if="!isClassic">
+                                    <p>博丽灵梦 · 雾雨魔理沙 · 十六夜咲夜 · 东风谷早苗</p>
+                                    <p>魂魄妖梦 · 西行寺幽幽子 · 八云紫 · 蕾米莉亚</p>
+                                    <p>琪露诺 · 铃仙 · 比那名居天子 · 泄矢诹访子 · 灵乌路空</p>
+                                    <p>特别隐藏领主 · 太古大鲶鱼</p>
+                                </template>
+                                <template v-else>
+                                    <p>火星防卫军 R-10 截击编队</p>
+                                    <p>十大星域外星母潮领主军团</p>
+                                </template>
+                            </div>
+
+                            <div v-if="store.result" class="credit-block credit-record">
+                                <h4>COMMANDER RECORD · 本次百关通关纪念</h4>
+                                <p>通关难度：{{ store.result.difficultyLabel }} ({{ store.result.difficultyEn }})</p>
+                                <p>出击自机：{{ store.result.fighterName || '火星战机 R-10' }}</p>
+                                <p>最终得分：{{ formatScore(store.result.score) }} · 最高连击 ×{{ store.result.maxCombo }}</p>
+                                <p>总计星级：★ {{ totalStars }} / 300</p>
+                            </div>
+
+                            <div class="credit-finale">
+                                <p class="credit-thanks">THANK YOU FOR PLAYING!</p>
+                                <small>感谢指挥官一路陪伴，征服全部 100 关星海与弹幕！</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Persistent ESC Skip Hint & Button -->
+                    <div class="ending-controls">
+                        <span class="ending-hint">等待结尾播完，或按 <kbd>ESC</kbd> 立即弹出过关提示</span>
+                        <button id="skipEndingBtn" type="button" class="ending-skip-btn" @click="$emit('finish')">
+                            跳过结尾 (ESC)
+                        </button>
+                    </div>
+
+                    <div class="ending-progress-bar" aria-hidden="true">
+                        <div class="ending-progress-fill" :style="{ width: progressPct + '%' }"></div>
+                    </div>
+                </div>
+            </Transition>
+        `
+    };
+
+    // =========================================================================
     // Root Vue 3 Application
     // =========================================================================
     const App = {
@@ -1403,6 +1878,7 @@
             BuffStrip,
             SpellCutIn,
             MissionOverlay,
+            EndingCredits,
             TouchDeck
         },
         setup() {
@@ -1553,6 +2029,8 @@
                 onDropTactical: () => engine.dropTacticalPackNow(),
                 onSkipLevel: () => engine.skipCampaignLevel(),
                 onUnlockAll: () => engine.unlockAllLevels(),
+                onPreviewEnding: () => engine.previewEndingNow(),
+                onFinishEnding: () => engine.finishEndingSequence(),
                 onStartSurvival: () => engine.startSurvival(),
                 onOpenCampaign: () => engine.openCampaignSelect(),
                 onStartCampaign: (level, score = 0, cheat = false) => engine.startCampaign(level, score, cheat),
@@ -1587,6 +2065,7 @@
                         @drop-tactical="onDropTactical"
                         @skip-level="onSkipLevel"
                         @unlock-all="onUnlockAll"
+                        @preview-ending="onPreviewEnding"
                     />
 
                     <section class="stage-frame" aria-label="游戏战场区域">
@@ -1607,6 +2086,7 @@
                         <CombatHud :store="store" />
                         <BuffStrip :store="store" />
                         <SpellCutIn :cutin="store.hud.cutin" />
+                        <EndingCredits :store="store" @finish="onFinishEnding" />
 
                         <MissionOverlay
                             :store="store"
