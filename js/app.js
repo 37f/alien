@@ -5,6 +5,7 @@
     const {
         CONFIG,
         TRACKS,
+        ENDING_TRACKS,
         DIFFICULTIES,
         DIFFICULTY_MAP,
         FIGHTERS,
@@ -211,10 +212,12 @@
         props: {
             store: { type: Object, required: true },
             tracks: { type: Array, required: true },
-            bossThemes: { type: Array, required: true }
+            bossThemes: { type: Array, required: true },
+            endingTracks: { type: Array, required: true }
         },
         emits: [
             "change-track",
+            "change-ending-track",
             "toggle-boss-bgm",
             "select-boss-theme",
             "toggle-sound",
@@ -368,6 +371,24 @@
                                         :title="bt.subtitle + '（点击试听）'"
                                     >
                                         ♪ {{ bt.label }}
+                                    </button>
+                                </div>
+
+                                <div class="popover-divider"></div>
+
+                                <p class="popover-title">第 100 关通关结尾曲（点击切换/试听）</p>
+                                <div class="ending-track-chips">
+                                    <button
+                                        v-for="et in endingTracks"
+                                        :key="et.key"
+                                        :id="'endingTrackBtn-' + et.key"
+                                        type="button"
+                                        class="boss-theme-chip"
+                                        :class="{ 'is-selected': store.audio.endingTrack === et.key }"
+                                        :title="et.subtitle"
+                                        @click="$emit('change-ending-track', et.key)"
+                                    >
+                                        ♪ {{ et.label }}
                                     </button>
                                 </div>
                             </div>
@@ -1407,13 +1428,22 @@
     const EndingCredits = {
         name: "EndingCredits",
         props: {
-            store: { type: Object, required: true }
+            store: { type: Object, required: true },
+            endingTracks: { type: Array, required: true }
         },
-        emits: ["finish"],
+        emits: ["finish", "change-ending-track"],
         setup(props, { emit }) {
             const endingCanvasRef = ref(null);
             const active = computed(() => props.store.view === "ending");
             const isClassic = computed(() => props.store.themeMode === "classic");
+            const currentEndingTrack = computed(() =>
+                props.endingTracks.find((t) => t.key === props.store.audio.endingTrack) || props.endingTracks[0]
+            );
+            function cycleEndingTrack() {
+                const idx = props.endingTracks.findIndex((t) => t.key === props.store.audio.endingTrack);
+                const next = props.endingTracks[(idx + 1) % props.endingTracks.length];
+                if (next) emit("change-ending-track", next.key);
+            }
             const elapsedSec = ref(0);
             const TOTAL_DURATION = 44.0;
 
@@ -1739,6 +1769,8 @@
                 endingCanvasRef,
                 active,
                 isClassic,
+                currentEndingTrack,
+                cycleEndingTrack,
                 elapsedSec,
                 totalStars,
                 progressPct,
@@ -1765,7 +1797,7 @@
                         <div v-if="introVisible" class="ending-intertitle">
                             <p class="ending-eyebrow">ALL 100 STAGES CLEARED</p>
                             <h2>{{ isClassic ? '百关远征 · 全面告捷' : '非想天则 · 幻想百关全破' }}</h2>
-                            <p class="ending-bgm-note">♪ 巨大な影と小さな結末 (Ending Theme)</p>
+                            <p class="ending-bgm-note">♪ {{ currentEndingTrack.label }} · {{ currentEndingTrack.subtitle }}</p>
                         </div>
                     </Transition>
 
@@ -1816,7 +1848,7 @@
 
                             <div class="credit-block">
                                 <h4>SOUNDTRACK · 配乐与音效</h4>
-                                <p>Ending BGM · 巨大な影と小さな結末</p>
+                                <p>Ending BGM · 巨大な影と小さな結末 / 凯旋交响终章（可切换）</p>
                                 <p>21 首非想天则原版 Boss 战曲目 · 4 首经典星际配乐</p>
                                 <p>Web Audio ZUN-pet 实时程序化合成器</p>
                             </div>
@@ -1851,9 +1883,18 @@
                         </div>
                     </div>
 
-                    <!-- Persistent ESC Skip Hint & Button -->
+                    <!-- Persistent Ending Track Toggle + ESC Skip Hint & Button -->
                     <div class="ending-controls">
                         <span class="ending-hint">等待结尾播完，或按 <kbd>ESC</kbd> 立即弹出过关提示</span>
+                        <button
+                            id="switchEndingBgmBtn"
+                            type="button"
+                            class="ending-bgm-btn"
+                            :title="'当前结尾曲：' + currentEndingTrack.label + '（点击切换另一首）'"
+                            @click="cycleEndingTrack"
+                        >
+                            ♪ 切换结尾曲：{{ currentEndingTrack.label }}
+                        </button>
                         <button id="skipEndingBtn" type="button" class="ending-skip-btn" @click="$emit('finish')">
                             跳过结尾 (ESC)
                         </button>
@@ -1902,7 +1943,8 @@
                     bossBgmEnabled: true,
                     bossThemeOverride: "auto",
                     bossBgmPlaying: false,
-                    activeBossThemeLabel: ""
+                    activeBossThemeLabel: "",
+                    endingTrack: "default"
                 },
                 progress: {
                     survivalBest: 0,
@@ -2007,6 +2049,7 @@
                 store,
                 tracks: TRACKS,
                 bossThemes: BOSS_THEMES,
+                endingTracks: ENDING_TRACKS,
                 difficulties: DIFFICULTIES,
                 fighters: FIGHTERS,
                 isClassicTheme,
@@ -2018,6 +2061,7 @@
                 onSelectFighter: (key) => engine.setFighter(key),
                 onSelectTheme: (mode) => engine.setThemeMode(mode),
                 onChangeTrack: (key) => engine.changeTrack(key),
+                onChangeEndingTrack: (key) => engine.changeEndingTrack(key),
                 onToggleBossBgm: (val) => engine.setBossBgmEnabled(val),
                 onSelectBossTheme: (key) => engine.setBossThemeOverride(key),
                 onToggleSound: () => engine.toggleSound(),
@@ -2053,7 +2097,9 @@
                         :store="store"
                         :tracks="tracks"
                         :boss-themes="bossThemes"
+                        :ending-tracks="endingTracks"
                         @change-track="onChangeTrack"
+                        @change-ending-track="onChangeEndingTrack"
                         @toggle-boss-bgm="onToggleBossBgm"
                         @select-boss-theme="onSelectBossTheme"
                         @toggle-sound="onToggleSound"
@@ -2086,7 +2132,12 @@
                         <CombatHud :store="store" />
                         <BuffStrip :store="store" />
                         <SpellCutIn :cutin="store.hud.cutin" />
-                        <EndingCredits :store="store" @finish="onFinishEnding" />
+                        <EndingCredits
+                            :store="store"
+                            :ending-tracks="endingTracks"
+                            @finish="onFinishEnding"
+                            @change-ending-track="onChangeEndingTrack"
+                        />
 
                         <MissionOverlay
                             :store="store"

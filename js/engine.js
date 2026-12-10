@@ -63,6 +63,12 @@
     ];
     const TRACK_MAP = Object.fromEntries(TRACKS.map((t) => [t.key, t]));
 
+    const ENDING_TRACKS = [
+        { key: "default", label: "巨大な影と小さな結末", subtitle: "非想天则原版结尾曲（默认）", source: "assets/soku/bgm/ending.ogg" },
+        { key: "symphony", label: "凯旋交响终章", subtitle: "华丽弦乐变奏结尾曲", source: "assets/soku/bgm/ending-alt.ogg" }
+    ];
+    const ENDING_TRACK_MAP = Object.fromEntries(ENDING_TRACKS.map((t) => [t.key, t]));
+
     const POWERUP_META = {
         // Core Touhou Square Items (Power / Point / Full Power / Life Piece / Bomb Piece)
         power:         { label: "火力道具", classicLabel: "武器充能", short: "P", color: "#ff4d6d", shape: "square" },
@@ -117,7 +123,8 @@
         bossThemeOverride: "rocket-alien-boss-theme-v7",
         sound: "rocket-alien-sound-v4",
         volume: "rocket-alien-volume-v5",
-        music: "rocket-alien-music-v7"
+        music: "rocket-alien-music-v7",
+        endingTrack: "rocket-alien-ending-track-v1"
     };
 
     function clamp(value, min, max) {
@@ -257,6 +264,8 @@
         store.audio.bossBgmEnabled = safeGet(STORAGE_KEYS.bossBgmEnabled, "on") !== "off";
         const savedBossTheme = safeGet(STORAGE_KEYS.bossThemeOverride, "auto");
         store.audio.bossThemeOverride = (savedBossTheme === "auto" || BOSS_THEME_MAP[savedBossTheme]) ? savedBossTheme : "auto";
+        const savedEnding = safeGet(STORAGE_KEYS.endingTrack, "default");
+        store.audio.endingTrack = ENDING_TRACK_MAP[savedEnding] ? savedEnding : "default";
 
         function getDiff() {
             return DIFFICULTY_MAP[store.difficulty] || DIFFICULTY_MAP.normal;
@@ -328,9 +337,10 @@
             const victorySound = new Audio("assets/victory.mp3");
             victorySound.preload = "auto";
 
-            const endingAudio = new Audio("assets/soku/bgm/ending.ogg");
+            const endingAudio = new Audio(ENDING_TRACK_MAP[store.audio.endingTrack].source);
             endingAudio.loop = false;
             endingAudio.preload = "auto";
+            let currentEndingAudioSrc = ENDING_TRACK_MAP[store.audio.endingTrack].source;
 
             const explosionPool = Array.from({ length: 6 }, () => {
                 const audio = new Audio("assets/explosion.mp3");
@@ -500,13 +510,20 @@
                     store.audio.musicPlaying = false;
                     store.audio.bossBgmPlaying = false;
                 },
-                playEndingMusic() {
+                playEndingMusic(isPreview = false) {
                     this.stopPreview();
                     music.pause();
                     bossAudio.pause();
                     bossSynth.stop();
                     victorySound.pause();
                     store.audio.bossBgmPlaying = false;
+                    const meta = ENDING_TRACK_MAP[store.audio.endingTrack] || ENDING_TRACK_MAP.default;
+                    if (currentEndingAudioSrc !== meta.source) {
+                        endingAudio.pause();
+                        endingAudio.src = meta.source;
+                        endingAudio.load();
+                        currentEndingAudioSrc = meta.source;
+                    }
                     if (!store.audio.enabled) {
                         store.audio.musicPlaying = false;
                         return;
@@ -518,13 +535,22 @@
                             .then(() => {
                                 store.audio.musicPlaying = true;
                                 store.audio.bossBgmPlaying = true;
-                                store.audio.activeBossThemeLabel = "巨大な影と小さな結末 (Ending)";
+                                store.audio.activeBossThemeLabel = `${meta.label} (Ending)`;
                             })
                             .catch(() => {
                                 store.audio.musicPlaying = false;
                             });
                     } catch {
                         // Ignore autoplay error
+                    }
+                    if (isPreview) {
+                        if (previewTimer) window.clearTimeout(previewTimer);
+                        previewTimer = window.setTimeout(() => {
+                            previewTimer = null;
+                            if (store.view !== "ending") {
+                                this.stopEndingMusic();
+                            }
+                        }, 12000);
                     }
                 },
                 stopEndingMusic() {
@@ -533,6 +559,18 @@
                     store.audio.musicPlaying = false;
                     store.audio.bossBgmPlaying = false;
                     store.audio.activeBossThemeLabel = "";
+                },
+                changeEndingTrack(key) {
+                    if (!ENDING_TRACK_MAP[key]) return;
+                    store.audio.endingTrack = key;
+                    safeSet(STORAGE_KEYS.endingTrack, key);
+                    const meta = ENDING_TRACK_MAP[key];
+                    if (store.view === "ending") {
+                        this.playEndingMusic(false);
+                    } else if (store.audio.enabled) {
+                        this.playEndingMusic(true);
+                    }
+                    announce(`第 100 关结尾曲已切换为：${meta.label}。`);
                 },
                 changeTrack(key) {
                     if (!TRACK_MAP[key] || key === store.audio.track) return;
@@ -4524,6 +4562,9 @@
             changeTrack(key) {
                 AudioEngine.changeTrack(key);
             },
+            changeEndingTrack(key) {
+                AudioEngine.changeEndingTrack(key);
+            },
             setBossBgmEnabled(enabled) {
                 store.audio.bossBgmEnabled = Boolean(enabled);
                 safeSet(STORAGE_KEYS.bossBgmEnabled, store.audio.bossBgmEnabled ? "on" : "off");
@@ -4636,6 +4677,7 @@
     window.AlienGameData = {
         CONFIG,
         TRACKS,
+        ENDING_TRACKS,
         POWERUP_META,
         DIFFICULTIES,
         DIFFICULTY_MAP,

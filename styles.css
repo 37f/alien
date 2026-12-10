@@ -187,11 +187,13 @@ canvas:focus-visible {
 
 .brand-title {
     margin: 0;
-    font-size: 0.96rem;
+    font-size: 0.94rem;
     font-weight: 800;
     letter-spacing: -0.02em;
     line-height: 1.15;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .cmd-controls {
@@ -241,7 +243,7 @@ canvas:focus-visible {
 
 /* Custom Music Trigger & Animated Equalizer */
 .music-trigger {
-    max-width: 170px;
+    max-width: 144px;
 }
 
 .music-trigger.is-open {
@@ -461,10 +463,20 @@ canvas:focus-visible {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
-    max-height: 220px;
+    max-height: 176px;
     overflow-y: auto;
     padding-right: 2px;
     transition: opacity 150ms ease;
+}
+
+.ending-track-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.ending-track-chips .boss-theme-chip:first-child {
+    grid-column: auto;
 }
 
 .boss-theme-chips.is-dim {
@@ -2491,6 +2503,25 @@ kbd {
     background: rgba(12, 24, 48, 0.8);
     color: #ffffff;
     font: 700 0.7rem/1 var(--font-mono);
+}
+
+.ending-bgm-btn {
+    padding: 7px 13px;
+    border: 1px solid rgba(56, 232, 255, 0.48);
+    border-radius: 999px;
+    background: rgba(10, 24, 48, 0.84);
+    backdrop-filter: blur(10px);
+    color: #9aefff;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.ending-bgm-btn:hover {
+    transform: translateY(-1px);
+    background: rgba(56, 232, 255, 0.16);
+    box-shadow: 0 0 16px rgba(56, 232, 255, 0.28);
 }
 
 .ending-skip-btn {
