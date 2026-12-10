@@ -1,103 +1,204 @@
+/* =========================================================================
+   Vue 3 Cheat Popover & Custom Toggle Switches
+   ========================================================================= */
 .cheat-menu {
     position: relative;
-    z-index: 30;
+    z-index: 35;
 }
 
 .cheat-button.is-active {
-    border-color: rgba(186, 140, 255, 0.72);
-    color: #d9c2ff;
-    background: rgba(125, 76, 196, 0.22);
-    box-shadow: 0 0 20px rgba(167, 124, 255, 0.15);
+    border-color: rgba(184, 140, 255, 0.72);
+    color: #e4d1ff;
+    background: rgba(125, 76, 196, 0.26);
+    box-shadow: 0 0 22px rgba(167, 124, 255, 0.22);
+}
+
+.cheat-button .active-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #c8a2ff;
+    box-shadow: 0 0 10px #c8a2ff;
 }
 
 .cheat-panel {
-    position: absolute;
-    top: calc(100% + 9px);
-    right: 0;
-    width: 244px;
-    padding: 15px;
-    border: 1px solid rgba(186, 140, 255, 0.36);
-    border-radius: 14px;
-    color: #f8fafc;
+    width: 282px;
+    padding: 14px;
+    border-color: rgba(184, 140, 255, 0.38);
     background:
-        linear-gradient(145deg, rgba(21, 22, 43, 0.98), rgba(8, 14, 27, 0.98));
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(12px);
+        radial-gradient(ellipse 90% 45% at 50% 0%, rgba(167, 124, 255, 0.14), transparent 70%),
+        linear-gradient(160deg, rgba(19, 20, 42, 0.97), rgba(8, 12, 26, 0.99));
 }
 
-.cheat-panel[hidden] {
-    display: none;
+.cheat-panel-head {
+    margin-bottom: 10px;
 }
 
 .cheat-heading {
-    margin: 0 0 4px;
-    color: #d9c2ff;
-    font-size: 0.92rem;
-    font-weight: 900;
+    margin: 0 0 3px;
+    color: #e2ccff;
+    font-size: 0.88rem;
+    font-weight: 800;
 }
 
 .cheat-hint {
-    margin: 0 0 12px;
-    color: #8492a6;
+    margin: 0;
+    color: #8f9eb5;
     font-size: 0.67rem;
-    line-height: 1.5;
+    line-height: 1.45;
 }
 
-.cheat-toggle {
+.cheat-switch-list {
     display: flex;
-    min-height: 38px;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cheat-switch {
+    position: relative;
+    display: flex;
     align-items: center;
-    gap: 9px;
-    margin: 6px 0;
-    padding: 0 10px;
-    border: 1px solid rgba(143, 196, 255, 0.12);
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.025);
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid rgba(148, 200, 255, 0.12);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.028);
     cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease;
+}
+
+.cheat-switch:hover {
+    border-color: rgba(184, 140, 255, 0.42);
+    background: rgba(184, 140, 255, 0.08);
+}
+
+.cheat-switch-label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cheat-switch-label strong {
     font-size: 0.78rem;
     font-weight: 700;
+    color: #f4f8ff;
 }
 
-.cheat-toggle:hover {
-    border-color: rgba(186, 140, 255, 0.38);
-    background: rgba(186, 140, 255, 0.07);
+.cheat-switch-label small {
+    font-size: 0.64rem;
+    color: #8898b2;
 }
 
-.cheat-toggle input {
-    width: 17px;
-    height: 17px;
-    margin: 0;
-    accent-color: #a77cff;
+.cheat-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.switch-track {
+    position: relative;
+    flex: 0 0 auto;
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 200, 255, 0.24);
+    background: rgba(10, 18, 36, 0.9);
+    transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.switch-track::after {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #9fb0ca;
+    content: "";
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease;
+}
+
+.cheat-switch input:checked + .switch-track {
+    border-color: rgba(184, 140, 255, 0.85);
+    background: linear-gradient(135deg, #9d6cff, #6f42e8);
+    box-shadow: 0 0 14px rgba(157, 108, 255, 0.45);
+}
+
+.cheat-switch input:checked + .switch-track::after {
+    transform: translateX(16px);
+    background: #ffffff;
+}
+
+.cheat-switch input:focus-visible + .switch-track {
+    outline: 2px solid #38e8ff;
+    outline-offset: 2px;
+}
+
+.cheat-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 11px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(184, 140, 255, 0.16);
 }
 
 .cheat-action {
     width: 100%;
-    min-height: 40px;
-    margin-top: 9px;
-    border: 1px solid rgba(255, 157, 63, 0.44);
+    height: 36px;
+    border: 1px solid rgba(255, 175, 86, 0.48);
     border-radius: 10px;
-    color: #1b1110;
-    background: linear-gradient(135deg, #ffc261, #ff7b3d);
+    color: #1a100b;
+    background: linear-gradient(135deg, #ffd06d, #ff7b3d);
     cursor: pointer;
-    font-weight: 900;
+    font-size: 0.78rem;
+    font-weight: 800;
+    transition: filter 140ms ease, transform 140ms ease, opacity 140ms ease;
+}
+
+.cheat-action-boss {
+    border-color: rgba(255, 77, 109, 0.58);
+    color: #ffe4ec;
+    background: linear-gradient(135deg, rgba(220, 38, 88, 0.78), rgba(148, 22, 74, 0.85));
+}
+
+.cheat-action-frost {
+    border-color: rgba(147, 197, 253, 0.62);
+    color: #e0f7ff;
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.72), rgba(14, 116, 144, 0.82));
+}
+
+.cheat-action-tactical {
+    border-color: rgba(251, 191, 36, 0.62);
+    color: #fef3c7;
+    background: linear-gradient(135deg, rgba(217, 119, 6, 0.78), rgba(180, 83, 9, 0.86));
+}
+
+.cheat-action-secondary {
+    border-color: rgba(184, 140, 255, 0.45);
+    color: #e6d7ff;
+    background: rgba(125, 76, 196, 0.24);
 }
 
 .cheat-action:hover:not(:disabled) {
     filter: brightness(1.08);
+    transform: translateY(-1px);
 }
 
 .cheat-action:disabled {
     cursor: not-allowed;
-    filter: grayscale(0.6);
-    opacity: 0.42;
+    filter: grayscale(0.5);
+    opacity: 0.4;
 }
 
 @media (max-width: 520px) {
     .cheat-panel {
         position: fixed;
-        top: 108px;
-        right: 8px;
-        left: 8px;
+        top: 96px;
+        right: 10px;
+        left: 10px;
         width: auto;
     }
 }
